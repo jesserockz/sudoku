@@ -8,6 +8,10 @@ import { variantsHelp } from "./variants.ts";
 const colourHelp = (): HTMLElement =>
   h("p", null, "Colour pens: in a puzzle, turn on Colours (or press C) and tap cells to paint them with one of two colours, for tracing chains by hand. Tap again to change the colour, or to remove it. The colours stay on this device only and go away when the puzzle is solved or cleared.");
 
+/** Number hold, which works the same in every game. */
+const holdHelp = (): HTMLElement =>
+  h("p", null, "Number hold: in a puzzle, press and hold a number on the pad (or press Shift and the number), then tap empty cells to fill them with it. With Notes on, taps add or remove it as a note. Tap the held number to let go of it.");
+
 /** The title and paragraphs of each "how it works" explainer. */
 function content(app: AppController, topic: HelpTopic): { title: string; body: Child[] } {
   if (topic === "endless") {
@@ -22,6 +26,7 @@ function content(app: AppController, topic: HelpTopic): { title: string; body: C
         app.seed
           ? h("p", null, "History lists your times for every puzzle you've solved, by difficulty.")
           : h("p", null, "The leaderboard shows how many puzzles each player has solved in each difficulty, and the times on any one puzzle."),
+        holdHelp(),
         colourHelp(),
       ],
     };
@@ -34,6 +39,7 @@ function content(app: AppController, topic: HelpTopic): { title: string; body: C
         help.intro.map((t) => h("p", null, t)),
         h("ul", { class: "variant-rules" }, help.rules.map((r) => h("li", null, h("strong", null, `${r.name}:`), ` ${r.text}`))),
         help.outro.map((t) => h("p", null, t)),
+        holdHelp(),
         colourHelp(),
       ],
     };
@@ -63,6 +69,7 @@ function content(app: AppController, topic: HelpTopic): { title: string; body: C
       app.seed
         ? h("p", null, "Everyone playing the same seed gets the same puzzles. Share results to compare times.")
         : h("p", null, "The leaderboard ranks each puzzle by time, and the total for everyone who solves them all. You can look back over the last 8 days."),
+      holdHelp(),
       colourHelp(),
     ],
   };

@@ -1,3 +1,4 @@
+import { EMPTY } from "../core/board.ts";
 import { colOf, index, rowOf } from "../core/geometry.ts";
 import { nextColour } from "../game/colours.ts";
 import { formatDuration } from "../game/timer.ts";
@@ -22,6 +23,14 @@ import { lockZoom } from "./zoom-lock.ts";
  * logged in the replay (`colour` with the cell's new pen, `clearColours`) so an
  * admin sees them in step with the moves. Notes and Colours are exclusive toggles: turning one on turns
  * the other off.
+ *
+ * Number hold: a long press on a keypad number (or its context menu, or
+ * Shift and the number) holds it. While held, its cells are highlighted and a
+ * tap on an empty cell places it there (with Notes on, toggles it as a note);
+ * filled and given cells are only selected. A tap on the held key releases it,
+ * a tap or long press on another switches to that one, and the hold ends when
+ * all nine are placed, when Colours goes on, on Escape and on solving. Typed
+ * digits still go to the selected cell.
  */
 export class PlayScreen extends Component {
   app!: AppController;
@@ -29,6 +38,8 @@ export class PlayScreen extends Component {
   ref: PuzzleRef = 0;
   #selected = -1;
   #mode: InputMode = "digits";
+  /** The held digit, 0 for none. */
+  #held = 0;
   #paused = false;
   readonly #board = document.createElement("sudoku-board") as SudokuBoard;
   readonly #keypad = document.createElement("sudoku-keypad") as SudokuKeypad;
@@ -41,7 +52,9 @@ export class PlayScreen extends Component {
   constructor() {
     super();
     this.#board.addEventListener("cell-select", (e) => this.#tap((e as CustomEvent<number>).detail));
-    this.#keypad.addEventListener("digit", (e) => this.#input((e as CustomEvent<number>).detail));
+    this.#keypad.holdable = true;
+    this.#keypad.addEventListener("digit", (e) => this.#pressKey((e as CustomEvent<number>).detail));
+    this.#keypad.addEventListener("hold", (e) => this.#hold((e as CustomEvent<number>).detail));
   }
 
   override connectedCallback(): void {
@@ -76,10 +89,34 @@ export class PlayScreen extends Component {
     this.update();
   }
 
-  /** A tap on a cell: paints it in colour mode, else selects it. */
+  /** A tap on a cell: paints it in colour mode, else selects it, and puts a held digit in it if it is empty. */
   #tap(i: number): void {
-    if (!this.#colourMode) this.#select(i);
-    else if (!this.#paused) this.#paint(i);
+    if (this.#colourMode) {
+      if (!this.#paused) this.#paint(i);
+      return;
+    }
+    this.#select(i);
+    if (this.#held && this.#game?.board.get(i) === EMPTY) this.#input(this.#held);
+  }
+
+  /** A short press of a keypad number: enters it, or with a hold on, releases or moves the hold. */
+  #pressKey(digit: number): void {
+    if (!this.#held) this.#input(digit);
+    else if (digit === this.#held) this.#release();
+    else this.#hold(digit);
+  }
+
+  /** Holds `digit`, unless the pad is off or all nine are placed. */
+  #hold(digit: number): void {
+    const g = this.#game;
+    if (!g || g.isComplete || this.#paused || this.#colourMode || g.digitCounts()[digit]! >= 9) return;
+    this.#held = digit;
+    this.update();
+  }
+
+  #release(): void {
+    this.#held = 0;
+    this.update();
   }
 
   /** Cycles cell `i`'s colour, logging the pen it ends up with. */
@@ -130,6 +167,7 @@ export class PlayScreen extends Component {
   #toggle(target: "notes" | "colour"): void {
     const wasNotes = this.#notesMode;
     this.#mode = toggleMode(this.#mode, target);
+    if (this.#colourMode) this.#held = 0;
     if (this.#notesMode !== wasNotes) this.app.log(this.ref, { a: "notes", on: this.#notesMode });
     this.update();
   }
@@ -152,7 +190,14 @@ export class PlayScreen extends Component {
       return;
     }
     if (e.ctrlKey || e.metaKey) return;
-    if (/^[1-9]$/.test(e.key)) this.#input(Number(e.key));
+    // Shift turns the number row into symbols, so the key is told by its code. Where Shift is what types a digit
+    // (AZERTY), `key` is that digit and it is entered as usual.
+    const shifted = e.shiftKey && !/^[1-9]$/.test(e.key) ? /^Digit([1-9])$/.exec(e.code) : null;
+    if (shifted) {
+      const digit = Number(shifted[1]);
+      if (digit === this.#held) this.#release();
+      else this.#hold(digit);
+    } else if (/^[1-9]$/.test(e.key)) this.#input(Number(e.key));
     else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") this.#erase();
     else if (e.key === "ArrowUp") this.#move(-1, 0);
     else if (e.key === "ArrowDown") this.#move(1, 0);
@@ -160,8 +205,10 @@ export class PlayScreen extends Component {
     else if (e.key === "ArrowRight") this.#move(0, 1);
     else if (e.key === "n" || e.key === "N") this.#toggle("notes");
     else if (e.key === "c" || e.key === "C") this.#toggle("colour");
-    else if (e.key === "Escape") this.#select(-1);
-    else return;
+    else if (e.key === "Escape") {
+      this.#held = 0;
+      this.#select(-1);
+    } else return;
     e.preventDefault();
   };
 
@@ -173,6 +220,9 @@ export class PlayScreen extends Component {
     if (!puzzle || !game) return null;
     const paused = this.#paused && !game.isComplete;
     this.#wakeLock.set(!paused && !game.isComplete);
+    // Nothing is left to place: all nine are on the board, or the puzzle is solved.
+    if (this.#held && (game.isComplete || game.digitCounts()[this.#held]! >= 9)) this.#held = 0;
+    this.#board.held = this.#held;
     this.#board.game = game;
     this.#board.selected = this.#selected;
     this.#showTime();
@@ -194,7 +244,7 @@ export class PlayScreen extends Component {
         ),
       );
     } else {
-      Object.assign(this.#keypad, { counts: game.digitCounts(), disabled: paused || this.#colourMode, notesMode: this.#notesMode });
+      Object.assign(this.#keypad, { counts: game.digitCounts(), disabled: paused || this.#colourMode, notesMode: this.#notesMode, held: this.#held });
       this.#keypad.update();
       footer = h("div", { class: "pad" },
         this.#keypad,

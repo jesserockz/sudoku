@@ -575,7 +575,25 @@ In dev auth mode the app instead asks for a user id and display name and sends
   Solved.
 - **Play**: tap or arrow-key to select; digits by keypad or keyboard; notes
   mode (`N`), erase (`Backspace`), undo (`Ctrl/Cmd+Z`), clear the board.
-  Conflicts are highlighted. **Colour pens** (`C`, the Colours button next to
+  Conflicts are highlighted. **Number hold** enters one digit in many places:
+  press a keypad number for 450 ms (`LONG_PRESS_MS` in `src/ui/board.ts`;
+  touch or mouse, and sliding off the key first cancels it), right click it, or
+  press Shift and the number (on a layout where Shift is what types digits,
+  such as AZERTY, that enters the digit as usual). Its context menu holds it
+  too, which is the way in for assistive technology; each key's description
+  says how. There is no button for it, so the How Daily, Endless and Variants
+  work explainers mention it. While a number is held its key is filled in,
+  every cell with that digit is highlighted like matching digits (whatever is
+  selected), and tapping an empty cell selects it and places the digit, or with
+  Notes on toggles it as a note; tapping a filled or given cell only selects
+  it. Tapping the held key releases it, and a tap or long press on another
+  number moves the hold there. The hold also ends when all nine are placed,
+  when Colours is turned on (nothing can be held while it is), on `Escape`
+  (which also deselects, as before) and when the puzzle is solved. Typed digits
+  and Erase still act on the selected cell. Held placements are ordinary
+  `place` and `noteAdd`/`noteRemove` actions, so undo and replays are the same.
+  Learn's keypad has no hold. `web/e2e/number-hold.cjs <url> [screenshot dir]`
+  checks it with real touches against the static build. **Colour pens** (`C`, the Colours button next to
   Notes; both buttons show their on state with the highlight, not the label) are for the "simple colouring" technique: with Colours on, tapping a
   cell cycles it through none, colour A (orange), colour B (purple) and back
   to none, without selecting it. Any cell that isn't a given can be coloured,

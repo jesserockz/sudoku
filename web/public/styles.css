@@ -302,6 +302,10 @@ sudoku-play > header.bar { flex: none; margin-bottom: 0; }
   touch-action: manipulation;
 }
 .keypad button .left { display: block; font-size: 0.75rem; font-weight: 400; color: var(--muted); }
+/* A long press holds a number (the play screen), so it must not select text or open the callout. */
+.keypad button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.keypad button.held { background: var(--accent); color: var(--accent-text); border-color: var(--accent); box-shadow: 0 0 0 3px var(--selected); }
+.keypad button.held .left { color: var(--accent-text); }
 /* The actions share the keypad's height and never grow past it: the column
    is size-contained (the keypad alone sets the row height), its rows can
    shrink below their text (minmax(0, 1fr)), and the label scales with --key
