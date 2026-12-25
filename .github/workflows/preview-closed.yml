@@ -1,0 +1,25 @@
+name: Web preview PR closed
+
+# Only a signal: its completion starts Web preview cleanup
+# (preview-cleanup.yml) through workflow_run, which runs main's copy of the
+# cleanup with the Cloudflare secrets. This workflow has no permissions, no
+# secrets and no checkout, so it is safe for fork pull requests too. It
+# replaces a pull_request_target trigger, which GitHub blocks on public
+# repositories unless an Actions policy allows it. See docs/WEB.md, "PR
+# previews".
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  closed:
+    name: Signal the cleanup
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Note the closed pull request
+        env:
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: echo "Pull request #$NUMBER closed; Web preview cleanup runs next."
