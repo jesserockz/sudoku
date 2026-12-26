@@ -1197,9 +1197,16 @@ sign-in or leaderboards. Pages are marked `noindex`.
   pushes are deployed too, so remove the label if in doubt.
 - A pull request that does not touch `web/` has no preview, since **Web** does
   not run for it.
-- When a pull request closes, **Web preview cleanup** (`preview-cleanup.yml`)
-  deletes its deployments and replaces the comment. It also sweeps weekly for
-  any a failed run left behind, and can be run by hand.
+- When a pull request closes, **Web preview PR closed** (`preview-closed.yml`,
+  no permissions or secrets) runs, and its completion starts **Web preview
+  cleanup** (`preview-cleanup.yml`) from `main` through `workflow_run`. The
+  cleanup deletes the deployments of every pull request that is no longer open
+  and replaces their comments. This avoids `pull_request_target`, which GitHub
+  blocks on public repositories unless an Actions policy allows it.
+- GitHub may not start the closing run for a pull request with merge conflicts,
+  and a first-time fork contributor's run can wait for approval. The cleanup
+  also sweeps weekly for those and for any a failed run left behind, and can
+  be run by hand.
 
 One-time setup:
 

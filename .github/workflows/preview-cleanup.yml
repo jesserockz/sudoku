@@ -2,14 +2,19 @@ name: Web preview cleanup
 
 # Removes the Cloudflare Pages previews (and marks their GitHub deployments
 # inactive) of pull requests that are no longer open: when a pull request
-# closes, and weekly in case a run failed. pull_request_target is used only so
-# that closed fork PRs get the secrets too; it runs the base branch's scripts
-# and never checks out or runs pull request code. See docs/WEB.md, "PR
-# previews".
+# closes, and weekly in case a run failed or never started. A closing pull
+# request runs Web preview PR closed (preview-closed.yml), a workflow with no
+# permissions or secrets; its completion starts this one through workflow_run,
+# which runs main's copy with the secrets, for fork pull requests too, without
+# pull_request_target (blocked on public repositories unless an Actions policy
+# allows it). The event is not read: preview-cleanup.sh works out which pull
+# requests are closed by itself. It never checks out or runs pull request
+# code. See docs/WEB.md, "PR previews".
 
 on:
-  pull_request_target:
-    types: [closed]
+  workflow_run:
+    workflows: [Web preview PR closed]
+    types: [completed]
   schedule:
     - cron: "17 4 * * 1"
   workflow_dispatch:
