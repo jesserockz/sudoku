@@ -22,4 +22,5 @@ jobs:
       - name: Note the closed pull request
         env:
           NUMBER: ${{ github.event.pull_request.number }}
-        run: echo "Pull request #$NUMBER closed; Web preview cleanup runs next."
+        run: |
+          echo "Pull request #$NUMBER closed; Web preview cleanup runs next."
